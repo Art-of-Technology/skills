@@ -1,0 +1,391 @@
+{
+ "_about": "Sample plan: the Ollama epic of 20 Nov 2026 cut by this flow. Ids are plan ids, not Collab keys. Copy it and replace everything. The three lines of the epic are left as placeholders on purpose: the pre-flight fails until a person has answered them.",
+ "workspace": "",
+ "project": "APP",
+ "epic": {
+  "title": "Seats on a model server, and Auto (Jev)",
+  "designNote": "docs/rfcs/seat-models-ollama-auto.md",
+  "whoIsWaiting": "<the person or system that needs this, by name; never the builder>",
+  "firstDay": "<what that person does with it on the first day it is live>",
+  "smallestVersion": "<the smallest version that serves that person>"
+ },
+ "contexts": {
+  "scratch": [],
+  "seat-rules-storage": [
+   "db/drizzle/**",
+   "api/src/lib/seat-rules.types.ts"
+  ],
+  "ai-settings-shell": [
+   "app/app/settings/ai-models/AiSettings.tsx",
+   "app/app/settings/ai-models/sections.ts"
+  ],
+  "seat-rules": [
+   "api/src/lib/seat-rules.ts",
+   "api/src/routes/seat-rules.ts"
+  ],
+  "seat-work-tab": [
+   "app/app/settings/ai-models/SeatWorkTab.tsx"
+  ],
+  "model-connections": [
+   "api/src/lib/model-servers.ts",
+   "app/app/settings/ai-models/ModelConnectionsTab.tsx"
+  ],
+  "seat-runner": [
+   "seat-runner/src/**"
+  ],
+  "seat-settings-page": [
+   "app/app/settings/seat-runner/SeatEditor.tsx"
+  ],
+  "runs-page": [
+   "app/app/settings/seat-runner/Runs.tsx"
+  ],
+  "production": []
+ },
+ "issues": [
+  {
+   "id": "T1",
+   "type": "TASK",
+   "kind": "trial",
+   "title": "Trial: Claude Code on our Ollama",
+   "context": "scratch",
+   "wave": 0,
+   "points": 3,
+   "needs": [],
+   "person": {
+    "who": "the owner",
+    "word": "trial ok",
+    "minutes": 25
+   }
+  },
+  {
+   "id": "T2",
+   "type": "TASK",
+   "kind": "schema",
+   "title": "Schema and contract: migration, types, route stubs, contract tests",
+   "context": "seat-rules-storage",
+   "wave": 1,
+   "points": 3,
+   "needs": [
+    "T1"
+   ],
+   "migration": true,
+   "security": true,
+   "person": {
+    "who": "the owner",
+    "word": "schema applied",
+    "minutes": 10
+   },
+   "tests": [
+    "api/tests/seat-rules.contract.test.ts › every seat starts on Fixed"
+   ]
+  },
+  {
+   "id": "T3",
+   "type": "TASK",
+   "kind": "seam",
+   "title": "Seam: one file per tab in AI settings",
+   "context": "ai-settings-shell",
+   "wave": 1,
+   "points": 2,
+   "needs": [
+    "T1"
+   ],
+   "tests": [
+    "the existing AI settings page tests pass unchanged"
+   ],
+   "startHere": [
+    "<2-5 files or functions to read first; one existing example to copy, as file › function>"
+   ],
+   "checkWith": [
+    "<the exact commands that must pass, from the repository's CLAUDE.md or AGENTS.md>"
+   ]
+  },
+  {
+   "id": "S1",
+   "type": "STORY",
+   "title": "Seat rules: the deciding function and the Jev question",
+   "context": "seat-rules",
+   "wave": 2,
+   "points": 5,
+   "needs": [
+    "T2"
+   ],
+   "tests": [
+    "api/tests/seat-rules.test.ts › an issue with children is Plan and Jev is not asked"
+   ],
+   "startHere": [
+    "<2-5 files or functions to read first; one existing example to copy, as file › function>"
+   ],
+   "checkWith": [
+    "<the exact commands that must pass, from the repository's CLAUDE.md or AGENTS.md>"
+   ]
+  },
+  {
+   "id": "S2",
+   "type": "STORY",
+   "title": "Seat work tab",
+   "context": "seat-work-tab",
+   "wave": 2,
+   "points": 5,
+   "needs": [
+    "T2",
+    "T3"
+   ],
+   "tests": [
+    "SeatWorkTab.test.tsx › save shows the new revision"
+   ],
+   "startHere": [
+    "<2-5 files or functions to read first; one existing example to copy, as file › function>"
+   ],
+   "checkWith": [
+    "<the exact commands that must pass, from the repository's CLAUDE.md or AGENTS.md>"
+   ]
+  },
+  {
+   "id": "S3",
+   "type": "STORY",
+   "title": "Model connection: mark for seat work",
+   "context": "model-connections",
+   "wave": 2,
+   "points": 5,
+   "needs": [
+    "T2",
+    "T3"
+   ],
+   "security": true,
+   "tests": [
+    "api/tests/model-servers.test.ts › a runner of a company not on the list gets neither address nor token"
+   ],
+   "startHere": [
+    "<2-5 files or functions to read first; one existing example to copy, as file › function>"
+   ],
+   "checkWith": [
+    "<the exact commands that must pass, from the repository's CLAUDE.md or AGENTS.md>"
+   ]
+  },
+  {
+   "id": "S4",
+   "type": "STORY",
+   "title": "Runner starts Claude Code on a model server",
+   "context": "seat-runner",
+   "wave": 2,
+   "points": 5,
+   "needs": [
+    "T2"
+   ],
+   "security": true,
+   "tests": [
+    "seat-runner/tests/run.test.ts › a subscription run starts exactly as before"
+   ],
+   "startHere": [
+    "<2-5 files or functions to read first; one existing example to copy, as file › function>"
+   ],
+   "checkWith": [
+    "<the exact commands that must pass, from the repository's CLAUDE.md or AGENTS.md>"
+   ]
+  },
+  {
+   "id": "S5",
+   "type": "STORY",
+   "title": "A seat is Fixed or Auto",
+   "context": "seat-settings-page",
+   "wave": 2,
+   "points": 5,
+   "needs": [
+    "T2"
+   ],
+   "tests": [
+    "SeatEditor.test.tsx › the one Save saves the mode"
+   ],
+   "startHere": [
+    "<2-5 files or functions to read first; one existing example to copy, as file › function>"
+   ],
+   "checkWith": [
+    "<the exact commands that must pass, from the repository's CLAUDE.md or AGENTS.md>"
+   ]
+  },
+  {
+   "id": "S8",
+   "type": "STORY",
+   "title": "Runs show who chose and why",
+   "context": "runs-page",
+   "wave": 2,
+   "points": 5,
+   "needs": [
+    "T2"
+   ],
+   "tests": [
+    "Runs.test.tsx › a run from before shows not sorted"
+   ],
+   "startHere": [
+    "<2-5 files or functions to read first; one existing example to copy, as file › function>"
+   ],
+   "checkWith": [
+    "<the exact commands that must pass, from the repository's CLAUDE.md or AGENTS.md>"
+   ]
+  },
+  {
+   "id": "S6",
+   "type": "STORY",
+   "title": "Seat test, and seats may use it",
+   "context": "model-connections",
+   "wave": 3,
+   "points": 5,
+   "needs": [
+    "S3"
+   ],
+   "tests": [
+    "api/tests/seat-test.test.ts › offered only after three of three"
+   ],
+   "startHere": [
+    "<2-5 files or functions to read first; one existing example to copy, as file › function>"
+   ],
+   "checkWith": [
+    "<the exact commands that must pass, from the repository's CLAUDE.md or AGENTS.md>"
+   ]
+  },
+  {
+   "id": "S7",
+   "type": "STORY",
+   "title": "Auto: stech answers which model",
+   "context": "seat-rules",
+   "wave": 3,
+   "points": 5,
+   "needs": [
+    "S1"
+   ],
+   "tests": [
+    "api/tests/seat-rules.test.ts › Jev out of reach uses the Open task rule"
+   ],
+   "startHere": [
+    "<2-5 files or functions to read first; one existing example to copy, as file › function>"
+   ],
+   "checkWith": [
+    "<the exact commands that must pass, from the repository's CLAUDE.md or AGENTS.md>"
+   ]
+  },
+  {
+   "id": "S9",
+   "type": "STORY",
+   "title": "Auto: the runner asks stech",
+   "context": "seat-runner",
+   "wave": 4,
+   "points": 5,
+   "needs": [
+    "S4",
+    "S7"
+   ],
+   "tests": [
+    "seat-runner/tests/loop.test.ts › an Auto seat starts on the answered model"
+   ],
+   "startHere": [
+    "<2-5 files or functions to read first; one existing example to copy, as file › function>"
+   ],
+   "checkWith": [
+    "<the exact commands that must pass, from the repository's CLAUDE.md or AGENTS.md>"
+   ]
+  },
+  {
+   "id": "R1",
+   "type": "TASK",
+   "kind": "release",
+   "title": "Release: Seats on a model server, and Auto",
+   "context": "production",
+   "wave": 5,
+   "points": 1,
+   "needs": [
+    "S2",
+    "S5",
+    "S6",
+    "S8",
+    "S9"
+   ],
+   "person": {
+    "who": "the owner",
+    "word": "deployed",
+    "minutes": 15
+   }
+  }
+ ],
+ "blocks": [
+  [
+   "T1",
+   "T2"
+  ],
+  [
+   "T1",
+   "T3"
+  ],
+  [
+   "T2",
+   "S1"
+  ],
+  [
+   "T2",
+   "S2"
+  ],
+  [
+   "T3",
+   "S2"
+  ],
+  [
+   "T2",
+   "S3"
+  ],
+  [
+   "T3",
+   "S3"
+  ],
+  [
+   "T2",
+   "S4"
+  ],
+  [
+   "T2",
+   "S5"
+  ],
+  [
+   "T2",
+   "S8"
+  ],
+  [
+   "S3",
+   "S6"
+  ],
+  [
+   "S1",
+   "S7"
+  ],
+  [
+   "S4",
+   "S9"
+  ],
+  [
+   "S7",
+   "S9"
+  ],
+  [
+   "S2",
+   "R1"
+  ],
+  [
+   "S5",
+   "R1"
+  ],
+  [
+   "S6",
+   "R1"
+  ],
+  [
+   "S8",
+   "R1"
+  ],
+  [
+   "S9",
+   "R1"
+  ]
+ ],
+ "startsNow": [
+  "T1"
+ ]
+}
