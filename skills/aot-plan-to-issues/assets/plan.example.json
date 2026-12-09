@@ -1,5 +1,5 @@
 {
- "_about": "Sample plan: the Ollama epic of 20 Nov 2026 cut by this flow. Ids are plan ids, not Collab keys. Copy it and replace everything. The three lines of the epic are left as placeholders on purpose: the pre-flight fails until a person has answered them.",
+ "_about": "Sample plan: the Ollama epic of 20 Nov 2026 cut by this flow. Ids are plan ids, not Collab keys. Copy it and replace everything. The three lines of the epic and every <...> value are placeholders on purpose: the pre-flight fails until they are filled in. `personOnly: true` marks an issue a person does all of (the kinds release and machine are that already); a `person` line alone is a person's step on a seat's card, which still needs its tests, startHere and checkWith.",
  "workspace": "",
  "project": "APP",
  "epic": {
@@ -55,7 +55,8 @@
     "who": "the owner",
     "word": "trial ok",
     "minutes": 25
-   }
+   },
+   "personOnly": true
   },
   {
    "id": "T2",
@@ -77,6 +78,12 @@
    },
    "tests": [
     "api/tests/seat-rules.contract.test.ts › every seat starts on Fixed"
+   ],
+   "startHere": [
+    "<2-5 files or functions to read first; one existing example to copy, as file › function>"
+   ],
+   "checkWith": [
+    "<the exact commands that must pass, from the repository's CLAUDE.md or AGENTS.md>"
    ]
   },
   {

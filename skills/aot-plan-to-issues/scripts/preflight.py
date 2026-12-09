@@ -43,13 +43,17 @@ def check(plan, lookup=None):
     # 1 and 8: every issue has a complete card, is small, and names a test
     for i in issues:
         person = i.get("person")
+        # a seat builds it unless a person does all of it; "A person merges" alone keeps it a seat card
+        seat_card = i.get("kind") not in PERSON_KINDS and not i.get("personOnly")
         for f in ("title", "type", "context", "wave", "points"):
             if i.get(f) in (None, ""): fails.append(f"{i['id']}: the card has no {f}")
         if i.get("context") and i["context"] not in contexts: fails.append(f"{i['id']}: context '{i['context']}' is not in the plan's context table")
         if (i.get("points") or 0) > MAX_POINTS: fails.append(f"{i['id']}: {i['points']} points; split it ({MAX_POINTS} or less)")
-        if not i.get("tests") and not person: fails.append(f"{i['id']}: names no test")
+        if not i.get("tests") and seat_card: fails.append(f"{i['id']}: names no test")
         for f in ("startHere", "checkWith"):
-            if not i.get(f) and not person: fails.append(f"{i['id']}: the card has no {f} (see 'The Work card')")
+            vals = [str(v).strip() for v in i.get(f) or []]
+            if seat_card and (not vals or any(not v or v.startswith("<") for v in vals)):
+                fails.append(f"{i['id']}: the card has no {f}, or only a placeholder (see 'The Work card')")
         # 6: what only a person does is marked, with who and the reply word
         if i.get("kind") in PERSON_KINDS and not person: fails.append(f"{i['id']}: kind '{i['kind']}' is person-only but has no person")
         if i.get("migration") and not (person and i.get("security")): fails.append(f"{i['id']}: has a migration, so it needs a person who merges and applies it and a security review")
@@ -102,7 +106,7 @@ def self_test():
     good = {"epic": {"title": "Rules", "whoIsWaiting": "Ada", "firstDay": "She turns on one rule for her own project.", "smallestVersion": "One rule, no screen."},
             "contexts": {"api": ["api/src/rules.ts"], "page": ["app/page/**"], "ops": []},
             "issues": [
-                {"id": "T1", "type": "TASK", "kind": "schema", "title": "Schema", "context": "api", "wave": 0, "points": 2, "needs": [], "tests": ["a"], "migration": True, "security": True, "person": {"who": "Cem", "word": "1 applied", "minutes": 10}},
+                {"id": "T1", "type": "TASK", "kind": "schema", "title": "Schema", "context": "api", "wave": 0, "points": 2, "needs": [], "tests": ["a"], "migration": True, "security": True, "person": {"who": "Cem", "word": "1 applied", "minutes": 10}, "startHere": ["api/src/rules.ts"], "checkWith": ["bun test"]},
                 {"id": "S1", "type": "STORY", "title": "Rules", "context": "api", "wave": 1, "points": 5, "needs": ["T1"], "tests": ["b"], "startHere": ["api/src/rules.ts"], "checkWith": ["bun test"]},
                 {"id": "S2", "type": "STORY", "title": "Page", "context": "page", "wave": 1, "points": 3, "needs": ["T1"], "tests": ["c"], "startHere": ["app/page/index.tsx"], "checkWith": ["bun test"]},
                 {"id": "R1", "type": "TASK", "kind": "release", "title": "Release", "context": "ops", "wave": 2, "points": 1, "needs": ["S1", "S2"], "person": {"who": "Cem", "word": "deployed", "minutes": 15}}],
@@ -114,6 +118,8 @@ def self_test():
     bad(lambda p: p["issues"][1].update(tests=[]), "names no test")
     bad(lambda p: p["issues"][1].update(points=8), "8 points")
     bad(lambda p: p["issues"][1].pop("checkWith"), "has no checkWith")
+    bad(lambda p: p["issues"][1].update(startHere=["<files to read>"]), "has no startHere")
+    bad(lambda p: p["issues"][0].pop("startHere"), "has no startHere")
     bad(lambda p: p["issues"][2].update(context="api"), "same wave and same context")
     bad(lambda p: p["issues"][2].update(paths=["api/src/rules.ts"]), "both change api/src/rules.ts")
     bad(lambda p: p["contexts"].update(page=["api/**"]), "both change")
@@ -130,7 +136,7 @@ def self_test():
     bad(with_outside, "does not know", lambda k: None)
     bad(lambda p: p["epic"].pop("whoIsWaiting"), "who is waiting")
     bad(lambda p: p["epic"].update(firstDay="<what they do>"), "on the first day")
-    print("self-test: 18 cases pass")
+    print("self-test: 21 cases pass")
 
 if __name__ == "__main__":
     args = sys.argv[1:]
