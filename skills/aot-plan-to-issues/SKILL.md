@@ -34,17 +34,31 @@ This flow removes those waits. Cem picked each part of it in a mockup on 20-21 N
 1. **Start from the three lines, a Go, and a design note that is on the main branch.** The three lines are who is waiting, what they do with it on the first day, and the smallest version; the Go is the waiting person's. If a line is missing, the waiting person is the one who runs the seats, or there is no Go, stop and ask: do not write the lines yourself, and do not cut the plan to be ready. If there is no design note, stop: grill and mock first. Seats read the note from the repository, so it must be merged before the epic is assigned.
 2. **Name the contexts.** List the areas of code the work touches: a name, the paths, who may change it (seats, or a person only), where its tests are. Keep them in `CONTEXT-MAP.md` at the root of the repository, and add only the contexts this epic touches. A file two contexts both need is a finding: give it to one of them, or plan a seam task that splits it.
 3. **Write the contracts.** For each hand-over between two contexts, one line: what crosses (a route, a type, table columns), where it is written, and the test that pins it. Name the fields one by one; this is where a design gap shows before anyone builds.
-4. **Cut into issues and waves.** Write the cut as a plan file (copy `assets/plan.example.json`). One context per issue. Put trial, schema-and-contract and seam tasks first. An issue that would be 8 or 13 points is two issues. Split a migration out of its story. Cut only the smallest version: a later slice is a later plan, cut after this one is in use. Check each story against INVEST before the pre-flight: one that is not independent, not small or not testable is cut again.
-5. **Run the pre-flight** and fix what it reports:
-
-   ```sh
-   python3 <this skill>/scripts/preflight.py plan.json
-   ```
-
-   It only reads. `FAIL` lines must go; `ASK` lines are questions for the person (a blocker nobody holds); `NOTE` lines are checks only you can do, such as looking for an unstarted twin in Collab. `--offline` skips the checks that need Collab and says so.
+4. **Cut into issues and waves.** Copy [the working example](assets/plan.pipeline.json). Use one context per issue. Put trials, contracts and shared file changes first. Separate migrations and split large issues. Include only the smallest useful version. Check each story against INVEST before filing.
+5. **[Check the plan](#check-a-plan-from-the-command-line)** with `--pipeline`. Fix failures, resolve questions and complete the manual checks. Use the resulting `blocks` and `startsNow` when presenting and filing this exact plan. Recheck after any change.
 6. **Show the person one page and wait for `file ok`.** The waves, who does what, and their own list: each thing only a person does, with the minutes and the reply word. If they asked for visuals, make it a Lavish page.
 7. **File it** (see below).
 8. **Afterwards**, the lead and the seats run on their texts. Those are in `references/seat-texts/`; each ends with a few project lines to fill in.
+
+## Check a plan from the command line
+
+From the skills repository root, try this synthetic example with Python 3. It needs no account or extra packages.
+
+```sh
+python3 skills/aot-plan-to-issues/scripts/preflight.py --pipeline skills/aot-plan-to-issues/assets/plan.pipeline.json --offline
+```
+
+Replace the example path with your plan. In an installed skill, use its own `scripts/preflight.py`. Pin the same skills revision for developers, seats and CI. The checker reads the plan as data and never executes the test commands on cards.
+
+- Give every card a unique `id` and three explicit arrays. `needs` lists direct prerequisites. `produces` names the outputs other tasks use. `consumes` names the outputs this card requires from this plan. Use `[]` for none. Copy the names from the design and the Work cards. A missing declaration on both sides still needs human review.
+- Each consumed name must have one producer reachable through the consumer's prerequisites. In the example, both stories need `T1` for `QuoteV1`. Deleting that dependency from either story fails the check.
+- For human-only work (`personOnly: true` or kind `release` or `machine`), give `person` a responsible `who`, a reply `word` and a positive estimate in `minutes`. This records responsibility without assigning a Collab issue.
+- List repository-relative write paths under `contexts`. Use a literal file or a folder such as `src/rates/**`. A card's optional `paths` can narrow its context. Shared writes require a direct or transitive prerequisite even across waves. A wave number alone cannot keep two agents apart.
+- Omit `blocks` and `startsNow` to derive them from `needs`. If supplied, both must match. For external prerequisites use a Collab issue key, set `workspace` and omit `--offline` to permit read-only lookups. Offline checks stop on external dependencies.
+
+The command writes one JSON object. Exit 0 and `ok: true` give sorted `blocks` pairs in prerequisite-first order and `startsNow` IDs. Exit 1 withholds both lists. Inspect `failures` and `asks`, then rerun. Always read `notes` for manual checks including approval and duplicate work. A pass grants no authority to file, assign or start work.
+
+The original `preflight.py plan.json` command and [older template](assets/plan.example.json) remain available for existing plans. They do not check named handoffs across waves.
 
 ## The Work card
 
