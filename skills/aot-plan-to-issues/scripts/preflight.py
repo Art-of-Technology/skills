@@ -3,11 +3,12 @@
 
   preflight.py plan.json            every check; asks Collab (read-only) about blockers that already exist
   preflight.py plan.json --offline  skips the two checks that need Collab and says so
+  preflight.py --pipeline plan.json [--offline]  JSON report; unresolved checks also fail
   preflight.py --self-test          proves each check on a small plan
 
 Exit code 0 when nothing fails. Nothing is ever written to Collab.
 """
-import json, subprocess, sys
+import json, re, subprocess, sys
 
 MAX_POINTS = 5
 PERSON_KINDS = {"release", "machine"}
@@ -22,8 +23,12 @@ def overlap(a, b):
 def paths_of(issue, contexts):
     return issue.get("paths") or contexts.get(issue.get("context"), [])
 
-def collab_issue(key, workspace):
-    r = subprocess.run(["collab", "issues", "get", key] + (["--workspace", workspace] if workspace else []), capture_output=True, text=True)
+def is_seat_card(issue):
+    return issue.get("kind") not in PERSON_KINDS and not issue.get("personOnly")
+
+def collab_issue(key, workspace, timeout=None):
+    command = ["collab", "issues", "get", key] + (["--workspace", workspace] if workspace else [])
+    r = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
     return json.loads(r.stdout) if r.returncode == 0 else None
 
 def check(plan, lookup=None):
@@ -44,7 +49,7 @@ def check(plan, lookup=None):
     for i in issues:
         person = i.get("person")
         # a seat builds it unless a person does all of it; "A person merges" alone keeps it a seat card
-        seat_card = i.get("kind") not in PERSON_KINDS and not i.get("personOnly")
+        seat_card = is_seat_card(i)
         for f in ("title", "type", "context", "wave", "points"):
             if i.get(f) in (None, ""): fails.append(f"{i['id']}: the card has no {f}")
         if i.get("context") and i["context"] not in contexts: fails.append(f"{i['id']}: context '{i['context']}' is not in the plan's context table")
@@ -102,6 +107,189 @@ def check(plan, lookup=None):
     notes.append("check that the Go came from the person in epic.whoIsWaiting, not from whoever runs the seats")
     return fails, warns, notes
 
+
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON field: {key}")
+        result[key] = value
+    return result
+
+
+def reject_constant(value):
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
+def text(value):
+    return (isinstance(value, str) and value == value.strip() and bool(value)
+            and not value.startswith("<") and "\0" not in value)
+
+
+def strings(values, field, allow_empty=True):
+    if not isinstance(values, list) or not all(map(text, values)) or (not allow_empty and not values):
+        raise ValueError(f"{field}: expected a list of nonblank strings")
+    if len(values) != len(set(values)):
+        raise ValueError(f"{field}: duplicate value")
+    return values
+
+
+def paths(values, field):
+    for path in strings(values, field):
+        # Only literal repository paths and directory prefixes are comparable.
+        stem = re.sub(r"/(?:\*\*)?$", "", path)
+        if re.search(r"[\\:*?\x00-\x1f]", stem) or any(part in ("", ".", "..") for part in stem.split("/")):
+            raise ValueError(f"{field}: invalid relative path {path!r}")
+    return values
+
+
+def validate_input(plan):
+    """Validate the fields used by check() before deriving any edges or calling Collab."""
+    if not isinstance(plan, dict) or not isinstance(plan.get("issues"), list) or not plan["issues"]:
+        raise ValueError("issues: expected a non-empty list")
+    epic = plan.get("epic")
+    for field in ("title", "whoIsWaiting", "firstDay", "smallestVersion"):
+        if not isinstance(epic, dict) or not text(epic.get(field)):
+            raise ValueError(f"epic.{field}: expected text")
+    contexts = plan.get("contexts")
+    if not isinstance(contexts, dict) or not all(map(text, contexts)):
+        raise ValueError("contexts: expected a map of names to paths")
+    for context, values in contexts.items():
+        paths(values, f"contexts.{context}")
+
+    ids = set()
+    for card in plan["issues"]:
+        if not isinstance(card, dict) or not text(card.get("id")) or card["id"] in ids:
+            raise ValueError("id: every issue needs a unique nonblank id")
+        key = card["id"]
+        ids.add(key)
+        if card.get("type") not in ("STORY", "TASK") or not text(card.get("title")):
+            raise ValueError(f"{key}: expected a title and type STORY or TASK")
+        if "kind" in card and not text(card["kind"]):
+            raise ValueError(f"{key}.kind: expected text")
+        if not text(card.get("context")) or card["context"] not in contexts:
+            raise ValueError(f"{key}: unknown context")
+        for field, minimum in (("wave", 0), ("points", 1)):
+            if type(card.get(field)) is not int or card[field] < minimum:
+                raise ValueError(f"{key}.{field}: expected an integer >= {minimum}")
+        for field in ("personOnly", "security", "migration"):
+            if field in card and type(card[field]) is not bool:
+                raise ValueError(f"{key}.{field}: expected a boolean")
+        for field in ("needs", "consumes", "produces"):
+            strings(card.get(field), f"{key}.{field}")
+        for path in paths(card.get("paths", []), f"{key}.paths"):
+            if not any(base(path) == base(root) or base(path).startswith(base(root) + "/")
+                       for root in contexts[card["context"]]):
+                raise ValueError(f"{key}.paths: {path} is outside its context")
+        by_seat = is_seat_card(card)
+        for field in ("tests", "startHere", "checkWith"):
+            if by_seat or field in card:
+                strings(card.get(field), f"{key}.{field}", allow_empty=not by_seat)
+        if by_seat and not paths_of(card, contexts):
+            raise ValueError(f"{key}: no write paths in card or context")
+        person = card.get("person")
+        if person is not None and (not isinstance(person, dict) or not text(person.get("who"))
+                                   or not text(person.get("word")) or type(person.get("minutes")) is not int
+                                   or person["minutes"] <= 0):
+            raise ValueError(f"{key}.person: expected who, word and positive minutes")
+
+    edges = sorted([dep, card["id"]] for card in plan["issues"] for dep in card["needs"])
+    starts = sorted(card["id"] for card in plan["issues"] if not card["needs"])
+    plan.setdefault("blocks", edges)
+    plan.setdefault("startsNow", starts)
+    if not isinstance(plan["blocks"], list) or any(
+        not isinstance(edge, list) or len(edge) != 2 or not all(map(text, edge)) for edge in plan["blocks"]
+    ):
+        raise ValueError("blocks: expected pairs of issue ids")
+    if len(set(map(tuple, plan["blocks"]))) != len(plan["blocks"]):
+        raise ValueError("blocks: duplicate dependency")
+    strings(plan["startsNow"], "startsNow")
+    return edges, starts
+
+
+def parallel_checks(plan):
+    """Wave numbers alone do not keep a Lead from dispatching independent tasks."""
+    errors, ancestors, owners = [], {}, {}
+    cards = sorted(plan["issues"], key=lambda card: (card["wave"], card["id"]))
+    for card in cards:
+        key = card["id"]
+        # check() has proved that every local prerequisite is in an earlier wave.
+        ancestors[key] = set(card["needs"])
+        for dep in card["needs"]:
+            ancestors[key].update(ancestors.get(dep, ()))
+        for name in card["produces"]:
+            if name in owners:
+                errors.append(f"{name}: multiple producers {owners[name]} and {key}")
+            owners[name] = key
+
+    for index, card in enumerate(cards):
+        key = card["id"]
+        for name in card["consumes"]:
+            if name not in owners:
+                errors.append(f"{key} consumes {name} without a producer")
+            elif owners[name] not in ancestors[key]:
+                errors.append(f"{key} consumes {name} but does not depend on its producer {owners[name]}")
+        for earlier in cards[:index]:
+            if earlier["id"] in ancestors[key] or earlier["wave"] == card["wave"]:
+                continue
+            for left in paths_of(earlier, plan["contexts"]):
+                for right in paths_of(card, plan["contexts"]):
+                    if overlap(left, right):
+                        errors.append(f"{earlier['id']} and {key} need a dependency for {left} and {right}")
+    return errors
+
+
+def pipeline(args):
+    """One JSON document on stdout. Publish the graph only after every check passes."""
+    errors, asks, notes = [], [], []
+    try:
+        offline = "--offline" in args
+        files = [a for a in args if a != "--offline"]
+        if len(files) != 1 or files[0].startswith("-"):
+            raise ValueError("usage: preflight.py --pipeline plan.json [--offline]")
+        with open(files[0], encoding="utf-8") as source:
+            plan = json.load(source, object_pairs_hook=unique_fields, parse_constant=reject_constant)
+        edges, starts = validate_input(plan)
+        ids = {card["id"] for card in plan["issues"]}
+        outside = sorted({key for key, _ in edges if key not in ids})
+        workspace = plan.get("workspace")
+        if outside:
+            if offline or not text(workspace) or workspace.startswith("-"):
+                raise ValueError(f"cannot verify {', '.join(outside)} without a workspace and online checks")
+            for key in outside:
+                if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*-[0-9]+", key):
+                    raise ValueError(f"unknown issue id {key}")
+
+        def lookup(key):
+            try:
+                result = collab_issue(key, workspace, timeout=30)
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                result = None
+            if (not isinstance(result, dict) or result.get("issueKey") != key or not text(result.get("status"))
+                    or not text(result.get("type")) or "assignee" not in result):
+                raise ValueError(f"could not verify Collab blocker {key}")
+            owner = result["assignee"]
+            if owner is not None and (not isinstance(owner, dict) or not text(owner.get("id"))):
+                raise ValueError(f"could not verify the assignee of {key}")
+            if result["status"].lower() in ("cancelled", "canceled"):
+                raise ValueError(f"{key} is cancelled and cannot unblock this plan")
+            return result
+
+        errors, asks, notes = check(plan, lookup)
+        if not errors:
+            errors.extend(parallel_checks(plan))
+    except json.JSONDecodeError as exc:
+        errors.append(f"invalid JSON at line {exc.lineno}, column {exc.colno}")
+    except (OSError, ValueError, RecursionError) as exc:
+        errors.append(str(exc))
+    ok = not errors and not asks
+    report = {"ok": ok, "failures": sorted(errors), "asks": sorted(asks), "notes": sorted(notes)}
+    if ok:
+        report.update(blocks=edges, startsNow=starts)
+    print(json.dumps(report, sort_keys=True))
+    return 0 if ok else 1
+
+
 def self_test():
     good = {"epic": {"title": "Rules", "whoIsWaiting": "Ada", "firstDay": "She turns on one rule for her own project.", "smallestVersion": "One rule, no screen."},
             "contexts": {"api": ["api/src/rules.ts"], "page": ["app/page/**"], "ops": []},
@@ -140,6 +328,9 @@ def self_test():
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    if "--pipeline" in args:
+        args.remove("--pipeline")
+        sys.exit(pipeline(args))
     if "--self-test" in args: self_test(); sys.exit(0)
     if not args: sys.exit(__doc__)
     plan = json.load(open(args[0]))

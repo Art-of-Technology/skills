@@ -1,0 +1,43 @@
+{
+  "epic": {
+    "title": "Preview a shipping quote",
+    "whoIsWaiting": "The checkout team",
+    "firstDay": "A reviewer compares the preview to a known shipping quote.",
+    "smallestVersion": "One local quote fixture and a read-only preview."
+  },
+  "contexts": {
+    "contract": ["spec/quote.json"],
+    "service": ["src/rates/**"],
+    "preview": ["src/ui/**"],
+    "sign-off": []
+  },
+  "issues": [
+    {
+      "id": "T1", "type": "TASK", "kind": "contract", "title": "Define the quote fixture",
+      "context": "contract", "wave": 0, "points": 2,
+      "needs": [], "consumes": [], "produces": ["QuoteV1"],
+      "startHere": ["spec/examples.json"], "tests": ["quote amount uses cents"],
+      "checkWith": ["python3 -m unittest tests.test_contract"]
+    },
+    {
+      "id": "S1", "type": "STORY", "title": "Calculate the shipping quote",
+      "context": "service", "wave": 1, "points": 3,
+      "needs": ["T1"], "consumes": ["QuoteV1"], "produces": ["QuoteService"],
+      "startHere": ["spec/quote.json"], "tests": ["local delivery costs 500 cents"],
+      "checkWith": ["python3 -m unittest tests.test_rates"]
+    },
+    {
+      "id": "S2", "type": "STORY", "title": "Show the shipping quote",
+      "context": "preview", "wave": 1, "points": 3,
+      "needs": ["T1"], "consumes": ["QuoteV1"], "produces": ["QuotePreview"],
+      "startHere": ["spec/quote.json"], "tests": ["500 cents displays as $5.00"],
+      "checkWith": ["python3 -m unittest tests.test_preview"]
+    },
+    {
+      "id": "R1", "type": "TASK", "kind": "release", "title": "Release: Preview a shipping quote",
+      "context": "sign-off", "wave": 2, "points": 1,
+      "needs": ["S1", "S2"], "consumes": ["QuoteService", "QuotePreview"], "produces": [],
+      "person": {"who": "Sample operator", "word": "verified", "minutes": 10}
+    }
+  ]
+}
