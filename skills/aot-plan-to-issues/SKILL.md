@@ -52,6 +52,7 @@ Replace the example path with your plan. In an installed skill, use its own `scr
 
 - Give every card a unique `id` and three explicit arrays. `needs` lists direct prerequisites. `produces` names the outputs other tasks use. `consumes` names the outputs this card requires from this plan. Use `[]` for none. Copy the names from the design and the Work cards. A missing declaration on both sides still needs human review.
 - Each consumed name must have one producer reachable through the consumer's prerequisites. In the example, both stories need `T1` for `QuoteV1`. Deleting that dependency from either story fails the check.
+- For human-only work (`personOnly: true` or kind `release` or `machine`), give `person` a responsible `who`, a reply `word` and a positive estimate in `minutes`. This records responsibility without assigning a Collab issue.
 - List repository-relative write paths under `contexts`. Use a literal file or a folder such as `src/rates/**`. A card's optional `paths` can narrow its context. Shared writes require a direct or transitive prerequisite even across waves. A wave number alone cannot keep two agents apart.
 - Omit `blocks` and `startsNow` to derive them from `needs`. If supplied, both must match. For external prerequisites use a Collab issue key, set `workspace` and omit `--offline` to permit read-only lookups. Offline checks stop on external dependencies.
 

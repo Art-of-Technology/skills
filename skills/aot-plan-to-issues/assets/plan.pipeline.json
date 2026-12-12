@@ -1,8 +1,8 @@
 {
   "epic": {
     "title": "Preview a shipping quote",
-    "whoIsWaiting": "The checkout team",
-    "firstDay": "A reviewer compares the preview to a known shipping quote.",
+    "whoIsWaiting": "Mira Chen, checkout reviewer",
+    "firstDay": "Mira compares the preview to a known shipping quote.",
     "smallestVersion": "One local quote fixture and a read-only preview."
   },
   "contexts": {
@@ -37,7 +37,7 @@
       "id": "R1", "type": "TASK", "kind": "release", "title": "Release: Preview a shipping quote",
       "context": "sign-off", "wave": 2, "points": 1,
       "needs": ["S1", "S2"], "consumes": ["QuoteService", "QuotePreview"], "produces": [],
-      "person": {"who": "Sample operator", "word": "verified", "minutes": 10}
+      "person": {"who": "Mira Chen", "word": "verified", "minutes": 10}
     }
   ]
 }

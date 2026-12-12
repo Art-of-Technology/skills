@@ -188,6 +188,8 @@ def validate_input(plan):
         if by_seat and not paths_of(card, contexts):
             raise ValueError(f"{key}: no write paths in card or context")
         person = card.get("person")
+        if not by_seat and person is None:
+            raise ValueError(f"{key}.person: person-only work needs an owner, reply word and minutes")
         if person is not None and (not isinstance(person, dict) or not text(person.get("who"))
                                    or not text(person.get("word")) or type(person.get("minutes")) is not int
                                    or person["minutes"] <= 0):

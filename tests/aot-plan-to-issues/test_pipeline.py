@@ -95,6 +95,19 @@ class PipelineTest(unittest.TestCase):
         self.release["checkWith"] = True
         self.rejected("checkWith")
 
+    def test_person_only_flag_requires_an_owner_without_a_special_kind(self):
+        self.service["personOnly"] = True
+        for field in ("tests", "startHere", "checkWith"):
+            del self.service[field]
+        self.rejected("person")
+        self.service["person"] = {"who": "Jo Lee", "word": "verified", "minutes": 10}
+        self.assertTrue(self.run_plan()["ok"])
+        for field in ("who", "word", "minutes"):
+            with self.subTest(missing=field):
+                value = self.service["person"].pop(field)
+                self.rejected("person")
+                self.service["person"][field] = value
+
     def test_preserves_explicit_graph_validation(self):
         self.plan["blocks"] = []
         self.rejected("no block")
