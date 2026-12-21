@@ -42,6 +42,12 @@ Use it when there are several screens, some layout choices are still open, and t
 8. **When the picks arrive, use them.** Write each pick into the issue, plan or note it belongs to, in words (not "layout A" alone). Account for every open point by its id. Keep a lasting copy of the page, for example in the project's ignored `.lavish/` folder, because a temporary folder does not survive a restart.
 9. **When the picks become issues, the pictures go with them.** Take a screenshot of each approved screen showing the picked option and attach it to the issue that builds that screen, in whatever tracker the work is filed in (Collab, Jira, Linear, GitHub issues), so the person or agent who builds it sees what was approved without opening the page. Use the tracker's own attachment; where it has none, commit the pictures beside the design note and link them from the issue. When the person asked for a change on a screen, make that change in the page before taking its picture, or write under the picture what was approved differently, so a picture never contradicts the answer. Do this every time, without being asked.
 
+## When no one is at your browser (a seat)
+
+Keep the page in one HTML file with inline CSS, SVG and scripts. Load nothing from outside. Screenshots and the click test require a browser. If none is available, say "not clicked through" in your message and identify any missing screenshots.
+
+Skip opening and polling in step 7. Publish with the tracker's page command (in Collab, `collab pages publish --file <page> --title <title> --issue <key>`). Share the returned link. Replace step 4 in the message below with "Copy the selected answers from Open points into a comment on the issue." The answers come back as that comment. A new pick replaces the previous answer for that screen.
+
 ## What makes it work
 
 - **One screen at a time.** Tabs, not one long page. The reader holds one thing in mind and always sees "screen 3 of 8".
@@ -50,7 +56,7 @@ Use it when there are several screens, some layout choices are still open, and t
 - **Exactly one pick per choice.** Mark your recommendation on the option tab and in the pick form, with one line of why. Say what the other options cost, so they are real choices and not decoys.
 - **Two or three options, only where the layout is open.** A choice on every screen wears the reader out.
 - **Native controls.** Build clickable things as `<button>`, inputs, selects, or elements with an ARIA role such as `tab` or `radio`. Lavish treats those as controls; a clickable `div` gets annotated instead of clicked.
-- **One queued answer per screen.** Choosing a radio only changes the page. The "Queue this answer" button calls `window.lavish.queuePrompt` once, with a `queueKey` so a changed mind replaces the earlier answer. The open-points form sends all its rows as one tracked batch.
+- **One queued answer per screen.** Choosing a radio only changes the page. In a local review window, the "Queue this answer" button calls `window.lavish.queuePrompt` once, with a `queueKey` so a changed mind replaces the earlier answer. The open-points form sends all its rows as one tracked batch.
 - **No browser dialogs.** `alert`, `confirm` and `prompt` block the page. Use an inline row with an input and an "Add" button.
 - **Say what is fake.** "Sample" on anything that looks like a real result, such as a created record or a connected account.
 - **Nothing is filed until they send.** Say so in the top bar and on the last screen. People click more freely when they know it is safe.
