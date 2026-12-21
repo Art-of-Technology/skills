@@ -26,10 +26,41 @@ Keep the script in its own file and pass it to the driver's evaluate command. Ma
   const lay = v => click('.optbar button[data-v="' + v + '"]');
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   try {
-    go(1);
+    delete window.lavish; // Run this on a fresh file:// load without a Lavish window.
+    click('button', 'Today');              ok('today', !!cur().querySelector('.banner'));
+    click('button', 'After');
+    click('button', 'Next step');          ok('advance', text().includes('Step 2'));
+    click('button', 'Back');               ok('back', text().includes('Step 1'));
+    click('button', 'Next step'); click('button', 'Next step');
+    click('button', 'Start again');        ok('restart', text().includes('Step 1'));
+    click('.next button');
     click('.lrow', 'First item');           ok('item opens its detail', text().includes('Detail of'));
     lay('B');                               ok('layout B shows cards', cur().querySelectorAll('.fcard').length > 0);
-    // ... one line per control ...
+    click('.fcard', 'Second item');        ok('card detail', text().includes('Detail of Second item'));
+    lay('A');                               ok('selection survives', text().includes('Detail of Second item'));
+    click('button', '+ New'); click('button', 'Cancel');
+    click('button', '+ New'); click('[data-act="l-add"]');
+    ok('empty item', text().includes('Type a name'));
+    cur().querySelector('#l-name').value = 'Example';
+    click('[data-act="l-add"]');            ok('created', text().includes('Detail of Example'));
+    click('.pick button');                  ok('empty pick', text().includes('Pick an option'));
+    click('input[type=radio]'); click('.pick button');
+    click('input[value^="B:"]'); click('.pick button');
+    click('.next button');
+    const decision = cur().querySelector('select');
+    decision.value = 'Change';
+    decision.dispatchEvent(new Event('change'));
+    cur().querySelector('input').value = 'Example';
+    go(1); go(2);
+    ok('decision preserved', cur().querySelector('select').value === 'Change');
+    click('.pick button');
+    const box = cur().querySelector('textarea[readonly]');
+    ok('one line per queued answer, latest pick wins', box?.value === [
+      'Sample screen: use layout B: Cards',
+      'Open points: P1 Change (Example); P2 OK. Account for every one of them.'
+    ].join('\n'));
+    ok('ready to copy', box && box.selectionStart === 0 && box.selectionEnd === box.value.length);
+    ok('no local send instructions', !document.body.innerText.includes('Send to Agent'));
     for (let i = 0; i < document.querySelectorAll('#nav button').length; i++) {
       go(i);
       if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push('FAIL sideways scroll on screen ' + (i + 1));
@@ -49,10 +80,12 @@ What the script should cover:
 | Each flow to its end (create, send, approve) | The last step is the one most often left unwired. |
 | Anything timed (a simulated wait) | Wait for it in the script and check the state afterwards. |
 | Sideways scroll on every screen | Wide chips and tables overflow without anyone noticing. |
-| The pick forms and the open-points form | Without Lavish they should say the answer is selected, not throw. |
+| The pick forms and the open-points form | Without Lavish the last screen should select the queued answers for copying. |
 | Fill in a form, go to another screen, come back | A screen that is rebuilt on every click forgets what was typed and chosen. |
 
 Set a select's value and dispatch a `change` event to drive it; a script-set value alone does not fire one.
+
+For a hosted page, also run the script inside a fresh `<iframe sandbox="allow-scripts">` with the template as its `srcdoc`. Use the driver's frame evaluator. The sandbox blocks native form submission before a submit handler runs, so verify that clicking both queue buttons still works.
 
 Run the script again after every edit. It takes seconds.
 

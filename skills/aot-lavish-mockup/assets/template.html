@@ -70,12 +70,13 @@ input[type=text],select,textarea{background:var(--bg-deep);border:1px solid var(
 .next{display:flex;justify-content:flex-end;margin-top:18px}
 table.props{width:100%;border-collapse:collapse;font-size:14px}table.props td{border-top:1px solid var(--line);padding:9px 8px;vertical-align:top}
 @media (max-width:860px){.app,.split,.stepper{grid-template-columns:minmax(0,1fr)}.side{display:none}}
+@media (max-width:480px){table.props td{display:block}table.props td+td{border-top:none;padding-top:0}}
 </style>
 </head>
 <body>
 <header class="top"><div class="in">
   <h1>TITLE: click-through mockup</h1>
-  <p class="note">Sample data. Nothing here is saved or sent anywhere. Click everything; pick an option under each screen; then press <b>Send to Agent</b>.</p>
+  <p class="note">Sample data. Nothing here is saved or sent anywhere. Click everything; pick an option under each screen; then <span id="finish"></span>.</p>
   <div class="nav" role="tablist" id="nav"></div>
 </div></header>
 <div class="wrap" id="screens"></div>
@@ -90,7 +91,7 @@ const SCREENS=[
  {id:'items',part:'Part 1',title:'Sample screen',sub:'One sentence about this screen.',terms:[['Item','a thing in the list']],
   opts:[['A','List with detail beside it'],['B','Cards']],rec:'A',why:'One line: why this option, and what the other one costs.',
   side:'Items',url:'app.example.com/items',ask:'Which layout for this screen?'},
- {id:'open',part:'Before anything is filed',title:'Open points',sub:'Things I assumed that you have not ruled on. Say OK or what to change, then send.',once:true}
+ {id:'open',part:'Before anything is filed',title:'Open points',sub:'Things I assumed that you have not ruled on. Say OK or what to change, then queue your answers.',once:true}
 ];
 const MENU=['Home','Items','Settings'];          /* the mocked app's own menu */
 const S={scr:0,lay:Object.fromEntries(SCREENS.filter(d=>d.opts).map(d=>[d.id,d.rec]))};
@@ -152,17 +153,44 @@ ACT['l-add']=()=>{const v=$('#l-name').value.trim();if(!v){L.err=true;render();r
 const PROPS=[['P1','Short name of the point','What you propose, in one or two sentences.'],['P2','Another point','What you propose.']];
 R.open=()=>`<form class="pick" style="margin-top:0" data-lavish-question="open-points" data-props="1"><table class="props">${PROPS.map(p=>`<tr><td><b>${p[0]}</b></td><td><b>${p[1]}</b><br><span class="muted">${p[2]}</span></td><td style="min-width:150px"><select name="${p[0]}" aria-label="${p[0]} decision"><option value="OK">OK as proposed</option><option value="Change">Change it</option></select><input type="text" name="${p[0]}-note" placeholder="What to change" aria-label="${p[0]} what to change" style="margin-top:6px"></td></tr>`).join('')}</table>
   <div class="row" style="margin-top:12px"><button class="btn pri" type="submit">Queue these answers</button><span class="st" role="status" data-st="open"></span></div></form>
-  <div class="banner" style="margin-top:16px"><b>When you are done:</b> press <b>Send to Agent</b> in the Lavish bar. Nothing is filed or built before that.</div>`;
+  <div class="banner" style="margin-top:16px">${localReview
+    ? '<b>When you are done:</b> press <b>Send to Agent</b> in the Lavish bar. Nothing is filed or built before that.'
+    : '<label for="answers">Copy this into a comment on the issue</label><textarea id="answers" readonly rows="5" style="display:block;width:100%;margin-top:8px"></textarea>'}</div>`;
 
 /* ---------- events and sending answers back: leave as it is ---------- */
+const localReview=typeof window.lavish?.queuePrompt==='function';
+$('#finish').textContent=localReview?'press Send to Agent':'copy your answers from Open points into an issue comment';
+const answers=new Map();
+function showAnswers(){
+  const box=$('#answers');
+  if(!box||!answers.size)return;
+  box.value=[...answers.values()].join('\n');
+  box.select();
+}
+AFTER.open=showAnswers;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const fn=ACT[b.dataset.act];if(fn)fn(b)});
-function queue(prompt,opts,st){const ok=!!(window.lavish&&window.lavish.queuePrompt);if(ok)window.lavish.queuePrompt(prompt,opts);st.textContent=ok?'Queued. Press “Send to Agent” when you are done.':'Selected. Open this page through Lavish to send it.'}
-document.addEventListener('submit',e=>{const f=e.target;e.preventDefault();
+function queue(prompt,opts,st){
+  if(localReview){
+    window.lavish.queuePrompt(prompt,opts);
+    st.textContent='Queued. Press “Send to Agent” when you are done.';
+    return;
+  }
+  answers.set(opts.queueKey,prompt.replace(/[\r\n]+/g,' '));
+  st.textContent='Queued. Copy your answers from Open points when you are done.';
+  if(SCREENS[S.scr].id==='open')showAnswers();
+}
+// Sandboxed pages allow scripts but block native submission before the submit event.
+if(!localReview)document.addEventListener('click',e=>{
+  const button=e.target.closest('.pick button[type="submit"]');
+  if(button){e.preventDefault();queueForm(button.form)}
+});
+document.addEventListener('submit',e=>{e.preventDefault();queueForm(e.target)});
+function queueForm(f){
   if(f.dataset.pick){const id=f.dataset.pick,d=SCREENS.find(s=>s.id===id),fd=new FormData(f),v=fd.get('pick-'+id),note=(fd.get('note')||'').trim(),st=$(`[data-st="${id}"]`);
     if(!v&&!note){st.textContent='Pick an option first.';return}
     queue(`${d.title}: ${v?'use layout '+v:'no layout picked'}${note?'. Change: '+note:''}`,{tag:'choice',text:`${d.title}: ${v||'note only'}`,element:f,queueKey:'layout-'+id,data:{screen:id,answer:v,note}},st)}
   if(f.dataset.props){const fd=new FormData(f),items=PROPS.map(p=>({id:p[0],label:p[1],decision:fd.get(p[0]),note:(fd.get(p[0]+'-note')||'').trim()}));
-    queue('Open points: '+items.map(i=>`${i.id} ${i.decision}${i.note?' ('+i.note+')':''}`).join('; ')+'. Account for every one of them.',{tag:'tracked-batch',text:'Open points',element:f,queueKey:'open-points',data:{items}},$('[data-st="open"]'))}});
+    queue('Open points: '+items.map(i=>`${i.id} ${i.decision}${i.note?' ('+i.note+')':''}`).join('; ')+'. Account for every one of them.',{tag:'tracked-batch',text:'Open points',element:f,queueKey:'open-points',data:{items}},$('[data-st="open"]'))}}
 shell();render();
 </script>
 </body>
